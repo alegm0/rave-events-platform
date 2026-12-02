@@ -37,11 +37,14 @@ const OrganizerProfile = () => {
   const now = new Date()
   // Upcoming: soonest first. Past: most recent first. (Firestore order isn't
   // chronological, so sort explicitly or the dates look scrambled.)
+  // `new Date('YYYY-MM-DD')` is midnight UTC, which made today's event "past"
+  // from late morning onwards; compare against the end of the event's local day.
+  const endOfDay = (e) => new Date(`${e.date}T23:59:59`)
   const upcomingEvents = events
-    .filter(e => new Date(e.date) >= now)
+    .filter(e => endOfDay(e) >= now)
     .sort((a, b) => new Date(a.date) - new Date(b.date))
   const pastEvents = events
-    .filter(e => new Date(e.date) < now)
+    .filter(e => endOfDay(e) < now)
     .sort((a, b) => new Date(b.date) - new Date(a.date))
 
   return (

@@ -111,7 +111,7 @@ const Profile = () => {
                     { icon: <FiCalendar />, val: orgEvents.length, label: 'Eventos creados', color: '#ff3d00' },
                     { icon: <FiUsers />, val: orgTickets, label: 'Tickets vendidos', color: '#4caf50' },
                     { icon: <FiDollarSign />, val: `$${orgRevenue.toLocaleString()}`, label: 'Ingresos totales', color: '#ff9800' },
-                    { icon: <FiBarChart2 />, val: orgEvents.filter(e => new Date(e.date) > new Date()).length, label: 'Eventos activos', color: '#2196f3' },
+                    { icon: <FiBarChart2 />, val: orgEvents.filter(e => new Date(`${e.date}T23:59:59`) >= new Date()).length, label: 'Eventos activos', color: '#2196f3' },
                   ].map((s, i) => (
                     <div key={i} className="prof-stat-card">
                       <div className="prof-stat-icon" style={{ color: s.color, background: `${s.color}15` }}>{s.icon}</div>

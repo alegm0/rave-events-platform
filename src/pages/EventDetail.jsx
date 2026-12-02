@@ -10,6 +10,7 @@ import SpotifyLineup from '../components/ai/SpotifyLineup'
 import VenueMap from '../components/venue/VenueMap'
 import PreRaveBrief from '../components/venue/PreRaveBrief'
 import RaveCompanion from '../components/venue/RaveCompanion'
+import NotFound from './NotFound'
 import './EventDetail.css'
 
 // Reduce a name to up-to-2 initials for anonymous attendee avatars (privacy).
@@ -40,11 +41,15 @@ const EventDetail = () => {
   const [goingUsers, setGoingUsers] = useState([])
   const [reviewText, setReviewText] = useState('')
   const [reviewRating, setReviewRating] = useState(5)
+  const [missing, setMissing] = useState(false)
 
   useEffect(() => {
     const load = async () => {
+      setMissing(false)
       const e = await getEvent(id)
       setEvent(e)
+      // A deleted or mistyped event used to leave the page on the loader forever.
+      if (!e) { setMissing(true); return }
       if (e) {
         const all = (await getEvents()).filter(ev => ev.id !== id && ev.genre === e.genre).slice(0, 3)
         setRelatedEvents(all)
@@ -129,6 +134,7 @@ const EventDetail = () => {
     }
   }
 
+  if (missing) return <NotFound />
   if (!event) return <div className="ed-loading"><div className="loader"></div></div>
 
   const soldCount = event.ticketsSold || 0
@@ -291,7 +297,7 @@ const EventDetail = () => {
             {/* Venue Experience Map */}
             {event.venue && (
               <div className="ed-section">
-                {alreadyOwned && (
+                {alreadyOwned && !eventEnded && (
                   <button className="ed-ravemode-btn" onClick={() => navigate(`/rave-mode/${id}`)}>
                     <span className="ed-ravemode-pulse" />
                     Entrar a Rave Mode

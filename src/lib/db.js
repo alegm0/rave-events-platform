@@ -249,69 +249,69 @@ export const sumRevenue = (tickets = [], event = null) =>
   }, 0)
 
 // ── Tickets ──
-// Validaciones de la capa de datos (RF06/RF07 y aforo): no dependen de la pantalla de compra.
-// db.js corre en el navegador, así que la protección final son las reglas de Firestore.
-export const createTicket = async (ticketData) => {  // paso 6 del diagrama de secuencia: la interfaz pide crear el ticket
-  const { eventId, userId, tierName } = ticketData  // datos que llegan de la compra
-  if (!eventId || !userId) throw new Error('Datos de compra incompletos')  // sin evento o sin usuario no hay compra
+// Data-layer validations for RF06/RF07 and capacity, independent of the purchase UI.
+// This module runs in the browser, so Firestore rules provide the final protection.
+export const createTicket = async (ticketData) => {
+  const { eventId, userId, tierName } = ticketData
+  if (!eventId || !userId) throw new Error('Datos de compra incompletos')
 
-  const event = await getEvent(eventId)  // paso 7: lee el evento
-  if (!event) throw new Error('El evento no existe')  // el evento tiene que existir
+  const event = await getEvent(eventId)
+  if (!event) throw new Error('El evento no existe')
 
-  // RF07: evita tickets duplicados en la capa de datos, no solo en la pantalla
-  const existing = await getTicketsByUser(userId, { fresh: true })  // paso 8: lee los tickets de este usuario
-  if (existing.some(t => t.eventId === eventId)) {  // alt: ¿ya tiene ticket para este evento?
-    throw new Error('Ya tienes un ticket para este evento')  // alt: rechaza la compra duplicada
+  // RF07 — prevent duplicate tickets at the data layer (not just the UI)
+  const existing = await getTicketsByUser(userId, { fresh: true })
+  if (existing.some(t => t.eventId === eventId)) {
+    throw new Error('Ya tienes un ticket para este evento')
   }
 
-  // Aforo: no se vende por encima de la capacidad del evento
-  const sold = event.ticketsSold || 0  // cuántos se han vendido
-  const capacity = event.capacity || 0  // capacidad total
-  if (capacity > 0 && sold >= capacity) {  // alt: ¿hay cupo?
-    throw new Error('El evento está agotado')  // alt: rechaza si está agotado
+  // Capacity — do not sell beyond the event's capacity
+  const sold = event.ticketsSold || 0
+  const capacity = event.capacity || 0
+  if (capacity > 0 && sold >= capacity) {
+    throw new Error('El evento está agotado')
   }
 
-  // El precio se calcula aquí, nunca se toma de la pantalla: la fase debe ser
-  // la que está a la venta y tener cupo. El cupo de la fase sale del contador
-  // del evento, porque un comprador no puede leer los tickets de otras personas
-  // (ver firestore.rules).
-  let pricePaid = event.price || 0  // precio base si el evento no tiene fases
-  let resolvedTier = null  // fase que se va a vender
-  if (hasTiers(event)) {  // ¿el evento se vende por fases?
-    const active = getActiveTier(event)  // alt: fase activa = la primera que aún tiene cupo
-    if (!active) throw new Error('No hay fases de precio disponibles')  // alt: rechaza si no queda ninguna fase
-    if (tierName && tierName !== active.name) {  // la fase cambió mientras compraba
-      throw new Error(`La fase "${tierName}" ya no está disponible. Ahora se vende "${active.name}".`)  // avisa cuál se vende ahora
+  // Price is resolved here, never taken from the UI: the tier must be the one
+  // currently on sale and it must still have stock. Phase stock comes from the
+  // aggregate counter on the event, because a buyer cannot read other people's
+  // tickets (see firestore.rules).
+  let pricePaid = event.price || 0
+  let resolvedTier = null
+  if (hasTiers(event)) {
+    const active = getActiveTier(event)
+    if (!active) throw new Error('No hay fases de precio disponibles')
+    if (tierName && tierName !== active.name) {
+      throw new Error(`La fase "${tierName}" ya no está disponible. Ahora se vende "${active.name}".`)
     }
-    resolvedTier = active.name  // guarda la fase resuelta
-    pricePaid = active.price  // el precio sale de la fase, no del formulario
+    resolvedTier = active.name
+    pricePaid = active.price
   }
 
-  const id = genId()  // id del documento del ticket
-  const ticket = {  // paso 9: arma el ticket
+  const id = genId()
+  const ticket = {
     ...ticketData,
     id,
     tierName: resolvedTier,
     pricePaid,
-    purchaseDate: new Date().toISOString(),  // fecha de compra
-    status: 'valid',  // estado inicial del diagrama de estados: Válido
-    qrCode: `RAVE-${Date.now()}-${Math.random().toString(36).substr(2, 8).toUpperCase()}`  // paso 9: genera el código QR único
+    purchaseDate: new Date().toISOString(),
+    status: 'valid',
+    qrCode: `RAVE-${Date.now()}-${Math.random().toString(36).substr(2, 8).toUpperCase()}`
   }
-  await setDoc(doc(db, 'tickets', id), ticket)  // paso 10: guarda el ticket en Firestore
+  await setDoc(doc(db, 'tickets', id), ticket)
 
-  // Contadores públicos del evento: total vendido y vendido por fase. Son las únicas
-  // cifras que ve un visitante y los únicos campos que un comprador puede escribir.
-  const counters = { ticketsSold: increment(1) }  // paso 11: suma la venta con increment, que es atómico
-  if (resolvedTier) {  // si se vendió por fases...
+  // Public counters on the event: total sold and sold-per-phase. These are the
+  // only figures visitors can read, and the only fields a buyer may write.
+  const counters = { ticketsSold: increment(1) }
+  if (resolvedTier) {
     counters.tierSold = {
       ...(event.tierSold || {}),
-      [resolvedTier]: (event.tierSold?.[resolvedTier] || 0) + 1,  // ...suma uno a esa fase (lee y reescribe: no es atómico)
+      [resolvedTier]: (event.tierSold?.[resolvedTier] || 0) + 1,
     }
   }
-  await updateDoc(doc(db, 'events', eventId), counters)  // paso 11: actualiza el evento; desde el paso 8 no hay transacción (condición de carrera)
-  invalidateCache('tickets')  // limpia la caché local de tickets
-  invalidateCache('events')  // limpia la caché local de eventos
-  return ticket  // devuelve el ticket a la interfaz
+  await updateDoc(doc(db, 'events', eventId), counters)
+  invalidateCache('tickets')
+  invalidateCache('events')
+  return ticket
 }
 
 // Scoped ticket queries. We never scan the whole `tickets` collection: the
@@ -505,36 +505,36 @@ const withinCheckInWindow = (e, now = new Date()) => {
   return now >= opens && now <= end
 }
 
-export const validateTicket = async (qrCode, eventId) => {  // diagrama de secuencia de validación: llega el código leído o digitado
-  // Revisa la ventana de acceso también en la capa de datos, no solo en la pantalla.
-  const event = await getEvent(eventId)  // lee el evento
-  if (event && !withinCheckInWindow(event)) {  // alt: ¿fuera de la ventana de acceso? (abre 2 h antes)
-    return { success: false, message: 'Fuera de la ventana de acceso (abre 2h antes del evento)' }  // rechazo: fuera de horario
+export const validateTicket = async (qrCode, eventId) => {
+  // Revalidate the operational window in the data layer, not just in the UI.
+  const event = await getEvent(eventId)
+  if (event && !withinCheckInWindow(event)) {
+    return { success: false, message: 'Fuera de la ventana de acceso (abre 2h antes del evento)' }
   }
-  const tickets = await getTicketsByEvent(eventId, { fresh: true })  // lee solo los tickets de ESTE evento
-  const ticket = tickets.find(t => t.qrCode === qrCode)  // busca el código: no confía en lo que diga el QR
-  if (!ticket) return { success: false, message: 'Ticket inválido' }  // alt: el código no existe → inválido
-  if (ticket.status === 'used') {  // alt: el ticket ya está en estado Utilizado
-    // Muestra quién lo usó y cuándo, para que el personal de puerta tenga contexto.
-    const prevUser = await getUser(ticket.userId)  // quién entró con este código
+  const tickets = await getTicketsByEvent(eventId, { fresh: true })
+  const ticket = tickets.find(t => t.qrCode === qrCode)
+  if (!ticket) return { success: false, message: 'Ticket inválido' }
+  if (ticket.status === 'used') {
+    // Surface who already used it and when, so door staff has context.
+    const prevUser = await getUser(ticket.userId)
     return {
       success: false,
-      message: 'Ticket ya utilizado',  // segundo escaneo rechazado
+      message: 'Ticket ya utilizado',
       attendee: prevUser?.displayName || null,
-      usedAt: ticket.usedAt || null,  // hora del primer ingreso
+      usedAt: ticket.usedAt || null,
     }
   }
 
-  await updateDoc(doc(db, 'tickets', ticket.id), {  // transición del diagrama de estados: Válido → Utilizado
-    status: 'used',  // nuevo estado
-    usedAt: new Date().toISOString()  // guarda la hora de ingreso
+  await updateDoc(doc(db, 'tickets', ticket.id), {
+    status: 'used',
+    usedAt: new Date().toISOString()
   })
-  invalidateCache('tickets')  // limpia la caché local de tickets
-  // Devuelve el nombre para que el escáner confirme QUIÉN acaba de entrar.
-  const user = await getUser(ticket.userId)  // nombre del asistente
+  invalidateCache('tickets')
+  // Return the attendee's name so the scanner can confirm who just entered.
+  const user = await getUser(ticket.userId)
   return {
     success: true,
-    message: 'Acceso concedido',  // respuesta: acceso concedido
+    message: 'Acceso concedido',
     attendee: user?.displayName || null,
     tierName: ticket.tierName || null,
   }

@@ -52,7 +52,7 @@ const SearchModal = ({ isOpen, onClose }) => {
                     <img src={e.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=200'} alt="" className="search-result-img" />
                     <div className="search-result-info">
                       <strong>{e.title}</strong>
-                      <span><FiCalendar /> {new Date(e.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · <FiMapPin /> {e.location}</span>
+                      <span><FiCalendar /> {new Date(`${e.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · <FiMapPin /> {e.location}</span>
                     </div>
                     <span className="search-result-price">{e.price === 0 ? 'Gratis' : `AUD $${(e.price || 0).toLocaleString()}`}</span>
                   </Link>

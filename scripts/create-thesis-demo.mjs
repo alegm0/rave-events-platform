@@ -332,6 +332,37 @@ async function run() {
   buyers.slice(0, 44).forEach((u) => mkGoing(main, u))
   mkGoing(main, { id: raver2Uid })
 
+  // ── Próximos eventos de otras marcas (calendario con movimiento) ──
+  const OTHER = [
+    { email: 'nocturn@rave.com', days: 2, time: '22:00', title: 'NOCTURN · Friday Club', genre: 'Techno', location: 'The MET Brisbane', address: '256 Wickham St, Fortitude Valley',
+      price: 35, capacity: 80, sold: 61, lineup: ['Ben Klock', 'ANNA'], img: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=1200&q=80',
+      description: 'Viernes de techno en The MET con dos referentes del sonido de Berlín. Entrada digital con QR, +18.' },
+    { email: 'subsuelo@rave.com', days: 3, time: '23:00', title: 'Basement 004', genre: 'Techno', location: 'The Foundry', address: '228 Wickham St, Fortitude Valley',
+      price: 30, capacity: 50, sold: 44, lineup: ['Reinier Zonneveld', 'Adam Beyer'], img: 'https://images.unsplash.com/photo-1574391884720-bbc3740c59d1?w=1200&q=80',
+      description: 'La cuarta edición de Basement: techno crudo en un espacio industrial, hasta el cierre.' },
+    { email: 'aurora@rave.com', days: 9, time: '16:00', title: 'Riverbank Sunset Sessions', genre: 'Melodic Techno', location: 'Riverstage', address: 'Botanic Gardens, Brisbane City',
+      price: 45, capacity: 150, sold: 72, lineup: ['Tale Of Us', 'Anyma'], img: 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=1200&q=80',
+      description: 'Melodic techno al aire libre junto al río, del atardecer a la noche.', layout: 'outdoor' },
+  ]
+  for (const o of OTHER) {
+    const os = await db.collection('users').where('email', '==', o.email).limit(1).get()
+    if (os.empty) continue
+    const st = new Date(now + o.days * DAY); const [oh, om] = o.time.split(':').map(Number); st.setHours(oh, om, 0, 0)
+    const ev = {
+      ...baseEvent, id: genId(), organizerId: os.docs[0].id, title: o.title, description: o.description,
+      date: ymd(st), time: o.time, duration: 6, price: o.price, pricingMode: 'single', tiers: [],
+      capacity: o.capacity, genre: o.genre, location: o.location, address: o.address, imageUrl: o.img,
+      lineup: o.lineup.map((name, k) => ({ name, time: hm(new Date(st.getTime() + (o.lineup.length - 1 - k) * 2 * HOUR)) })),
+      venue: { ...CLUB_VENUE, layout: o.layout || 'indoor', setting: o.layout === 'outdoor' ? 'Al aire libre · escenario principal y zona chill' : CLUB_VENUE.setting },
+      ticketsSold: o.sold, tierSold: {}, createdAt: new Date(now - 30 * DAY).toISOString(),
+    }
+    const ob = shuffle(pool).slice(0, o.sold)
+    ob.forEach((u) => mkTicket(ev, u, null, o.price, now - between(0.1, 28) * DAY, false))
+    ob.slice(0, Math.round(o.sold * 0.7)).forEach((u) => mkGoing(ev, u))
+    ev.ticketsSold = ob.length
+    W.set('events', ev.id, ev)
+  }
+
   // ── Perfil completo del raver ──
   W.set('users', raverUid, {
     id: raverUid, email: RAVER.email, displayName: RAVER.displayName, role: 'user',

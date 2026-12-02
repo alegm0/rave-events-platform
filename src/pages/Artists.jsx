@@ -250,7 +250,7 @@ const Artists = () => {
                   {selected.events.map((e) => (
                     <Link key={e.id} to={`/event/${e.id}`} className="art-ev" onClick={() => setSelected(null)}>
                       <strong>{e.title}</strong>
-                      <span><FiCalendar /> {new Date(e.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · <FiMapPin /> {e.location}</span>
+                      <span><FiCalendar /> {new Date(`${e.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · <FiMapPin /> {e.location}</span>
                     </Link>
                   ))}
                 </div>

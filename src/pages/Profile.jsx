@@ -164,7 +164,7 @@ const Profile = () => {
                             <img src={e.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=200'} alt="" />
                             <div className="prof-event-info">
                               <h4>{e.title}</h4>
-                              <span>{new Date(e.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {e.location}</span>
+                              <span>{new Date(`${e.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {e.location}</span>
                             </div>
                             <div className="prof-event-tix">{tix} tickets</div>
                           </Link>
@@ -247,7 +247,7 @@ const Profile = () => {
                             <img src={evt?.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=200'} alt="" />
                             <div className="prof-event-info">
                               <h4>{evt?.title || 'Evento'}</h4>
-                              <span>{evt?.date ? new Date(evt.date).toLocaleDateString('es', { day: 'numeric', month: 'short' }) : ''}</span>
+                              <span>{evt?.date ? new Date(`${evt.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' }) : ''}</span>
                             </div>
                             <span className={`prof-ticket-status ${t.status}`}>{t.status === 'valid' ? 'Válido' : 'Usado'}</span>
                           </Link>

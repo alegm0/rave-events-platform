@@ -150,7 +150,7 @@ const Events = () => {
                   <img src={event.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=400'} alt="" />
                   <div className="events-rec-info">
                     <h4>{event.title}</h4>
-                    <span>{new Date(event.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {event.location}</span>
+                    <span>{new Date(`${event.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {event.location}</span>
                     <div className="events-rec-reasons">
                       {event.reasons.map((r, i) => <span key={i} className="events-rec-reason">{r}</span>)}
                     </div>
@@ -166,7 +166,7 @@ const Events = () => {
         <div className="events-grid">
           {filteredEvents.map((event, i) => (
             <Link to={`/event/${event.id}`} key={event.id}
-              className={`event-card ${new Date(event.date) < new Date() ? 'event-card--past' : ''}`}
+              className={`event-card ${new Date(`${event.date}T23:59:59`) < new Date() ? 'event-card--past' : ''}`}
               style={{ animationDelay: `${i * 0.08}s` }}>
               <div className="event-card-img">
                 <img src={event.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=800'}
@@ -178,8 +178,8 @@ const Events = () => {
               </div>
               <div className="event-card-body">
                 <div className="event-card-date">
-                  <span className="ecd-day">{new Date(event.date).getDate()}</span>
-                  <span className="ecd-month">{new Date(event.date).toLocaleString('es', { month: 'short' }).toUpperCase()}</span>
+                  <span className="ecd-day">{new Date(`${event.date}T00:00:00`).getDate()}</span>
+                  <span className="ecd-month">{new Date(`${event.date}T00:00:00`).toLocaleString('es', { month: 'short' }).toUpperCase()}</span>
                 </div>
                 <div className="event-card-info">
                   <h3>{event.title}</h3>

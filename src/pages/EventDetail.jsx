@@ -198,7 +198,7 @@ const EventDetail = () => {
               <div className="ed-info-card">
                 <FiCalendar className="ed-info-icon" />
                 <div>
-                  <strong>{new Date(event.date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
+                  <strong>{new Date(`${event.date}T00:00:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
                   <span>{event.time}{endTime ? ` → ${endTime.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })} ${endTime.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>
                 </div>
               </div>
@@ -318,7 +318,7 @@ const EventDetail = () => {
                       <img src={re.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=400'} alt="" />
                       <div className="ed-related-info">
                         <h4>{re.title}</h4>
-                        <span>{new Date(re.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {re.location}</span>
+                        <span>{new Date(`${re.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {re.location}</span>
                       </div>
                       <span className="ed-related-price">{re.price === 0 ? 'Gratis' : `$${re.price}`}</span>
                     </Link>

@@ -285,7 +285,7 @@ const Dashboard = () => {
                   <span className="dash-featured-label">{topEventEnded ? 'Tu último evento' : 'Evento destacado'}</span>
                   <h2 className="dash-featured-title">{topEvent.title}</h2>
                   <div className="dash-featured-meta">
-                    <span><FiCalendar /> {new Date(topEvent.date).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                    <span><FiCalendar /> {new Date(`${topEvent.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                     <span><FiMapPin /> {topEvent.location}</span>
                   </div>
                   <div className="dash-featured-stats">
@@ -319,7 +319,7 @@ const Dashboard = () => {
                       <img src={e.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=200'} alt="" className="dash-event-thumb" />
                       <div className="dash-event-info">
                         <h3>{e.title}</h3>
-                        <span>{new Date(e.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {e.location}</span>
+                        <span>{new Date(`${e.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {e.location}</span>
                       </div>
                       <div className="dash-event-metrics">
                         <div className="dash-metric"><span className="dash-metric-val">{e.tickets}</span><span className="dash-metric-label">tickets</span></div>

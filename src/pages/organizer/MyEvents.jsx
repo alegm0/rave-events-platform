@@ -101,7 +101,7 @@ const MyEvents = () => {
                   <div className="me-card-body">
                     <h3 className="me-card-title">{e.title}</h3>
                     <div className="me-card-meta">
-                      <span><FiCalendar /> {new Date(e.date).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}{e.time ? ` · ${e.time}` : ''}</span>
+                      <span><FiCalendar /> {new Date(`${e.date}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}{e.time ? ` · ${e.time}` : ''}</span>
                       <span><FiMapPin /> {e.location}{e.city ? `, ${e.city}` : ''}</span>
                     </div>
                     <div className="me-card-stats">

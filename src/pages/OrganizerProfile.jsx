@@ -121,8 +121,8 @@ const OrganizerProfile = () => {
                   </div>
                   <div className="op-event-body">
                     <div className="op-event-date">
-                      <span className="op-ed-day">{new Date(e.date).getDate()}</span>
-                      <span className="op-ed-month">{new Date(e.date).toLocaleString('es', { month: 'short' }).toUpperCase()}</span>
+                      <span className="op-ed-day">{new Date(`${e.date}T00:00:00`).getDate()}</span>
+                      <span className="op-ed-month">{new Date(`${e.date}T00:00:00`).toLocaleString('es', { month: 'short' }).toUpperCase()}</span>
                     </div>
                     <div className="op-event-info">
                       <h3>{e.title}</h3>
@@ -146,7 +146,7 @@ const OrganizerProfile = () => {
                   <img src={e.imageUrl || 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=400'} alt="" />
                   <div className="op-past-info">
                     <h4>{e.title}</h4>
-                    <span>{new Date(e.date).toLocaleDateString('es', { month: 'long', year: 'numeric' })}</span>
+                    <span>{new Date(`${e.date}T00:00:00`).toLocaleDateString('es', { month: 'long', year: 'numeric' })}</span>
                   </div>
                 </Link>
               ))}

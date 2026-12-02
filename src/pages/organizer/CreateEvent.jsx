@@ -32,7 +32,7 @@ const IMAGES = [
   'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&q=80',
 ]
 
-const today = new Date().toISOString().split('T')[0]
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0] // fecha local, no UTC
 
 // Robust line-up parser: accepts almost any format people copy from flyers,
 // Instagram or websites and turns it into [{ time, name }]. It splits on new

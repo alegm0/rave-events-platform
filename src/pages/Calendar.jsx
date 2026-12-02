@@ -57,7 +57,7 @@ const Calendar = () => {
   const getEventsForDate = (day) => {
     if (!day) return []
     const d = new Date(year, month, day)
-    return events.filter(e => new Date(e.date).toDateString() === d.toDateString())
+    return events.filter(e => new Date(`${e.date}T00:00:00`).toDateString() === d.toDateString())
   }
 
   const isToday = (day) => {

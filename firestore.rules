@@ -74,25 +74,25 @@ service cloud.firestore {
     // ── Tickets ──
     // Reads are scoped: the app queries tickets by userId or by eventId, never
     // the whole collection, so these per-document rules hold for every query.
-    match /tickets/{ticketId} {
-      allow read: if isAuth() && (
-        resource.data.userId == request.auth.uid
-        || ownsEvent(resource.data.eventId)
+    match /tickets/{ticketId} {  // colección Ticket del diagrama de clases
+      allow read: if isAuth() && (  // leer un ticket:
+        resource.data.userId == request.auth.uid  // el raver solo lee SUS tickets
+        || ownsEvent(resource.data.eventId)  // o el organizador de ese evento
       );
 
-      // You buy tickets for yourself, and the QR/status are set by the app.
-      allow create: if isAuth()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'valid';
+      // Comprar: el ticket es para uno mismo; el QR y el estado los pone la app.
+      allow create: if isAuth()  // crear: hay que haber iniciado sesión
+        && request.resource.data.userId == request.auth.uid  // el ticket debe ser del usuario autenticado
+        && request.resource.data.status == 'valid';  // estado inicial del diagrama de estados: Válido
 
-      // Check-in: only the organizer of the event, and only the check-in fields.
-      allow update: if ownsEvent(resource.data.eventId)
-        && changedKeys().hasOnly(['status', 'usedAt']);
+      // Ingreso: solo el organizador del evento, y solo los campos del ingreso.
+      allow update: if ownsEvent(resource.data.eventId)  // actualizar: solo el organizador del evento
+        && changedKeys().hasOnly(['status', 'usedAt']);  // solo cambia status y usedAt (Válido → Utilizado)
 
-      // Cancellation: your own ticket, and only while it has not been used.
-      allow delete: if isAuth() && (
-        (resource.data.userId == request.auth.uid && resource.data.status != 'used')
-        || ownsEvent(resource.data.eventId)
+      // Cancelar: tu propio ticket, y solo mientras no se haya usado.
+      allow delete: if isAuth() && (  // borrar (cancelar):
+        (resource.data.userId == request.auth.uid && resource.data.status != 'used')  // el dueño, si el ticket no está Utilizado
+        || ownsEvent(resource.data.eventId)  // o el organizador del evento
       );
     }
 

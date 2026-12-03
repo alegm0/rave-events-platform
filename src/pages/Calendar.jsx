@@ -16,34 +16,35 @@ const Calendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [mode, setMode] = useState('all') // 'all' or 'mine'
 
+  const [loading, setLoading] = useState(true)
   useEffect(() => {
-    loadEvents()
-  }, [currentUser, mode])
-
-  const loadEvents = async () => {
-    if (mode === 'mine' && currentUser) {
-      const isOrg = userProfile?.role === 'organizer'
-      if (isOrg) {
-        setEvents(await getEventsByOrganizer(currentUser.id))
-      } else {
-        const tickets = await getTicketsByUser(currentUser.id)
-        // Dedupe by eventId so a raver with two tickets to the same event
-        // doesn't get the same day marked twice.
-        const seen = new Set()
-        const myEvents = []
-        for (const t of tickets) {
-          if (seen.has(t.eventId)) continue
-          seen.add(t.eventId)
-          const ev = await getEvent(t.eventId)
-          if (ev) myEvents.push(ev)
+    // `cancelled` drops the answer of an older request when the user switches
+    // mode quickly, so a slow response can't overwrite the newer one.
+    let cancelled = false
+    const loadEvents = async () => {
+      setLoading(true)
+      let result
+      if (mode === 'mine' && currentUser) {
+        const isOrg = userProfile?.role === 'organizer'
+        if (isOrg) {
+          result = await getEventsByOrganizer(currentUser.id)
+        } else {
+          const tickets = await getTicketsByUser(currentUser.id)
+          // Dedupe by eventId so a raver with two tickets to the same event
+          // doesn't get the same day marked twice.
+          const eventIds = [...new Set(tickets.map(t => t.eventId))]
+          // Events are requested in parallel instead of one await per ticket.
+          const found = await Promise.all(eventIds.map(id => getEvent(id)))
+          result = found.filter(Boolean)
         }
-        setEvents(myEvents)
+      } else {
+        result = await getEvents()
       }
-    } else {
-      setEvents(await getEvents())
+      if (!cancelled) { setEvents(result); setLoading(false) }
     }
-  }
-
+    loadEvents().catch(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [currentUser, mode, userProfile?.role])
   const year = currentMonth.getFullYear()
   const month = currentMonth.getMonth()
   const firstDay = new Date(year, month, 1)
@@ -95,7 +96,7 @@ const Calendar = () => {
           )}
         </div>
 
-        <div className="cal-grid">
+        <div className="cal-grid" aria-busy={loading} style={{ opacity: loading ? 0.5 : 1, transition: 'opacity 0.15s' }}>
           {DAY_NAMES.map(d => <div key={d} className="cal-day-name">{d}</div>)}
           {days.map((day, i) => {
             const dayEvents = getEventsForDate(day)

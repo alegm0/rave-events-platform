@@ -66,12 +66,15 @@ export const buildUserProfile = (userTickets, userGoing, allEvents) => {
 /**
  * Convert event to a feature vector for similarity comparison
  */
+// Genre counts more than the other features: without this weight, price/hour/
+// duration look alike across events and every event ends up "similar" to the user.
+const GENRE_WEIGHT = 3
 const eventToVector = (event, allGenres) => {
   const vec = []
 
   // Genre features (one-hot)
   allGenres.forEach(g => {
-    vec.push(event.genre === g ? 1 : 0)
+    vec.push(event.genre === g ? GENRE_WEIGHT : 0)
   })
 
   // Normalized price (0-1 scale, assuming max $200)
@@ -99,7 +102,7 @@ const profileToVector = (profile, allGenres) => {
 
   // Genre preferences
   allGenres.forEach(g => {
-    vec.push(profile.genreWeights[g] || 0)
+    vec.push((profile.genreWeights[g] || 0) * GENRE_WEIGHT)
   })
 
   // Price preference (normalized)
@@ -157,6 +160,9 @@ export const getRecommendations = (userProfile, allEvents, excludeIds = [], limi
     !hasEnded(e, now) && !excludeIds.includes(e.id)
   )
 
+  // The city bonus only tells events apart when the candidates are in more than
+  // one city; otherwise it is a flat +0.1 for everyone.
+  const cityVaries = new Set(candidates.map(e => e.city).filter(Boolean)).size > 1
   const scored = candidates.map(event => {
     const eventVec = eventToVector(event, allGenres)
     const similarity = cosineSimilarity(profileVec, eventVec)
@@ -179,52 +185,59 @@ export const getRecommendations = (userProfile, allEvents, excludeIds = [], limi
     }
 
     // Line-up overlap with artists the user follows (⭐) — a strong, specific
-    // signal that differentiates two events of the same genre.
+    // signal that differentiates two events of the same genre. Each followed act
+    // adds to the bonus (up to 3), so a line-up with two of them ranks higher.
     const followed = (userProfile.savedArtists || []).map((a) => a.toLowerCase())
     if (followed.length) {
       const acts = (event.lineup || []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean)
-      const match = acts.find((a) => followed.includes(a.toLowerCase()))
-      if (match) { bonus += 0.12; reasons.push(`Toca ${match}, que sigues`) }
+      const matches = acts.filter((a) => followed.includes(a.toLowerCase()))
+      if (matches.length) {
+        bonus += 0.06 * Math.min(matches.length, 3)
+        reasons.push(matches.length === 1
+          ? `Toca ${matches[0]}, que sigues`
+          : `Tocan ${matches.length} artistas que sigues`)
+      }
     }
 
-    // Popularity bonus (selling fast) — a more concrete, useful signal
-    const soldPct = (event.ticketsSold || 0) / (event.capacity || 200)
-    if (soldPct > 0.6) {
-      bonus += 0.05
-      reasons.push('Se está agotando')
-    }
+    // Popularity: proportional to how much has sold (0 → +0, sold out → +0.05).
+    const soldPct = Math.min(1, (event.ticketsSold || 0) / (event.capacity || 200))
+    bonus += 0.05 * soldPct
+    if (soldPct > 0.6) reasons.push('Se está agotando')
 
-    // Soon bonus (events in next 2 weeks get a boost)
+    // Proximity: sooner events get more, fading to 0 at ~6 months. Continuous so
+    // two events with the same genre and artists still get different scores.
     const daysAway = Math.ceil((new Date(event.date) - now) / (1000 * 60 * 60 * 24))
-    if (daysAway <= 14) {
-      bonus += 0.05
-      reasons.push('Muy pronto')
+    bonus += 0.15 * Math.max(0, 1 - daysAway / 180)
+    if (daysAway <= 14) reasons.push('Muy pronto')
+
+    // Price fit: closer to what the user usually pays → up to +0.08.
+    if (userProfile.avgPrice > 0) {
+      const diff = Math.abs((event.price || 0) - userProfile.avgPrice) / userProfile.avgPrice
+      bonus += 0.08 * Math.max(0, 1 - diff)
     }
 
     // City match: keep the scoring bonus, but only SHOW it as a reason when we
     // don't already have a stronger, more specific reason (avoids every card
     // repeating the same "tu zona" line when all events are in one city).
     if (userProfile.cities[event.city]) {
-      bonus += 0.1
+      if (cityVaries) bonus += 0.1
       if (reasons.length === 0) reasons.push(`En ${event.city}, tu zona`)
     }
 
     if (reasons.length === 0) reasons.push('Basado en tu perfil')
 
-    // Spread the score so cards don't all read 100%. A pure genre match sits
-    // around the mid-80s; the extra bonuses (followed artist, selling fast,
-    // soon) are what push a few standouts toward the top. We scale the raw
-    // (similarity + bonus) into a believable 60-98% band instead of clamping
-    // everything that's "good enough" to a flat 100%.
-    const raw = similarity + bonus
-    const scaled = 0.6 + Math.min(1, raw) * 0.38 // → 60%..98%
-    const finalScore = Math.min(0.98, scaled)
-
+    // Spread the score so cards don't all read the same. Similarity weighs 0.7
+    // and the bonuses (genre ≤0.15, artists ≤0.18, proximity ≤0.15, price ≤0.08,
+    // popularity ≤0.05) are added on top. The sum is divided by the maximum
+    // (~1.3) and mapped to 55%..98%, so only an event that matches on
+    // everything reaches the top.
+    const raw = similarity * 0.7 + bonus
+    const finalScore = 0.55 + Math.min(1, raw / 1.3) * 0.43
     // Keep at most 2 reasons on the card: the genre affinity + the single most
     // specific differentiator, so same-genre events don't look identical.
     const trimmedReasons = reasons.slice(0, 2)
 
-    return { ...event, score: Math.round(finalScore * 100) / 100, reasons: trimmedReasons }
+    return { ...event, score: Math.round(finalScore * 1000) / 1000, reasons: trimmedReasons }
   })
 
   return scored.sort((a, b) => b.score - a.score).slice(0, limit)

@@ -20,12 +20,22 @@ const MyTickets = () => {
       // Always read fresh so a check-in done at the door (by the organizer) is
       // reflected here without waiting for the short cache to expire.
       const raw = await getTicketsByUser(currentUser.id, { fresh: true })
-      const enriched = []
-      for (const t of raw) {
-        const event = await getEvent(t.eventId)
-        enriched.push({ ...t, event })
-      }
-      setTickets(enriched.reverse())
+      // Events are requested in parallel instead of one await per ticket.
+      const enriched = await Promise.all(
+        raw.map(async (t) => ({ ...t, event: await getEvent(t.eventId) }))
+      )
+      // Order by event date: upcoming first (soonest first), then finished
+      // events (most recent first).
+      const startOf = (ev) => (ev?.date ? new Date(`${ev.date}T${ev.time || '23:00'}`).getTime() : 0)
+      const endOf = (ev) => startOf(ev) + (ev?.duration || 6) * 3600000
+      const now = Date.now()
+      enriched.sort((a, b) => {
+        const aEnded = endOf(a.event) < now
+        const bEnded = endOf(b.event) < now
+        if (aEnded !== bEnded) return aEnded ? 1 : -1
+        return aEnded ? startOf(b.event) - startOf(a.event) : startOf(a.event) - startOf(b.event)
+      })
+      setTickets(enriched)
       setLoading(false)
     }
     loadTickets()

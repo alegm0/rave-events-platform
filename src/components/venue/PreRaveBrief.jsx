@@ -20,17 +20,20 @@ const PreRaveBrief = ({ event, onMeetLineup }) => {
     const load = async () => {
       const comfortProfile = currentUser ? await getComfortProfile(currentUser.id) : {}
 
-      // "Known artists" = acts from events the user already has tickets for.
+      // "Known artists" = acts the user actually saw: lineups of OTHER events whose
+      // ticket was scanned at the door (status 'used'). A ticket for an event the
+      // user hasn't attended yet doesn't count as having seen anyone.
       let knownArtists = []
       if (currentUser) {
         const tickets = await getTicketsByUser(currentUser.id)
-        const otherEventIds = [...new Set(tickets.map((t) => t.eventId).filter((eid) => eid !== event.id))]
-        for (const eid of otherEventIds) {
-          const e = await getEvent(eid)
+        const attendedIds = [...new Set(
+          tickets.filter((t) => t.status === 'used' && t.eventId !== event.id).map((t) => t.eventId)
+        )]
+        const attendedEvents = await Promise.all(attendedIds.map((eid) => getEvent(eid)))
+        attendedEvents.forEach((e) => {
           ;(e?.lineup || []).forEach((a) => knownArtists.push(typeof a === 'string' ? a : a.name))
-        }
+        })
       }
-
       // Read followed artists fresh from the DB (not the login-cached user) so
       // following/unfollowing in the profile reflects here without re-login.
       const savedArtists = currentUser ? await getSavedArtists(currentUser.id) : []

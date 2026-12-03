@@ -11,22 +11,27 @@ const Dashboard = () => {
   const [stats, setStats] = useState({ totalEvents: 0, totalRevenue: 0, totalTickets: 0, upcoming: 0 })
   const [events, setEvents] = useState([])
   const [eventsWithTickets, setEventsWithTickets] = useState([])
+  // Until the first load finishes we don't know if the organizer has events,
+  // so we show a loader instead of the "no events yet" onboarding.
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     if (!currentUser) return
     const load = async () => {
       const evts = await getEventsByOrganizer(currentUser.id)
       setEvents(evts)
+      setLoaded(true)
       let rev = 0, tix = 0
-      const enriched = []
-      for (const e of evts) {
-        const t = await getTicketsByEvent(e.id)
+      // Tickets of every event are requested in parallel, not one after another.
+      const allTickets = await Promise.all(evts.map(e => getTicketsByEvent(e.id)))
+      const enriched = evts.map((e, i) => {
+        const t = allTickets[i]
         // Revenue from what each attendee actually paid (phases can differ)
         const revenue = sumRevenue(t, e)
         tix += t.length
         rev += revenue
-        enriched.push({ ...e, tickets: t.length, revenue, pct: e.capacity ? Math.round((t.length / e.capacity) * 100) : 0 })
-      }
+        return { ...e, tickets: t.length, revenue, pct: e.capacity ? Math.round((t.length / e.capacity) * 100) : 0 }
+      })
       setEventsWithTickets(enriched)
       // "Upcoming" = not yet finished (start + duration still in the future),
       // consistent with hasEnded() used elsewhere — not just a date comparison.
@@ -44,7 +49,7 @@ const Dashboard = () => {
         upcoming: evts.filter(notEnded).length
       })
     }
-    load()
+    load().catch(() => setLoaded(true))
   }, [currentUser])
 
   const hasEvents = events.length > 0
@@ -78,7 +83,7 @@ const Dashboard = () => {
   // Generative art canvas
   const canvasRef = useRef(null)
   useEffect(() => {
-    if (hasEvents || !canvasRef.current) return
+    if (!loaded || hasEvents || !canvasRef.current) return
     const c = canvasRef.current
     const ctx = c.getContext('2d')
     let anim, t = 0
@@ -179,7 +184,7 @@ const Dashboard = () => {
     }
     draw()
     return () => { cancelAnimationFrame(anim); window.removeEventListener('resize', resize) }
-  }, [hasEvents])
+  }, [hasEvents, loaded])
 
   return (
     <div className="dash-page">
@@ -190,11 +195,12 @@ const Dashboard = () => {
             <span className="dash-tag">Panel de organizador</span>
             <h1 className="dash-title">Hola, {userProfile?.displayName?.split(' ')[0] || 'Organizador'}</h1>
           </div>
-          {hasEvents && <Link to="/organizer/create-event"><Button icon={<FiPlus />}>Crear Evento</Button></Link>}
+          {loaded && hasEvents && <Link to="/organizer/create-event"><Button icon={<FiPlus />}>Crear Evento</Button></Link>}
         </div>
 
+        {!loaded && <div className="loader" style={{ margin: '4rem auto' }}></div>}
         {/* Onboarding */}
-        {!hasEvents && (
+        {loaded && !hasEvents && (
           <div className="dash-onb-hero">
             <div className="dash-onb-content">
               <h2 className="dash-onb-title">Dale vida a tu evento</h2>

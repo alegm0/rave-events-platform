@@ -178,7 +178,7 @@ const EventAnalytics = () => {
           {attendees.length > 0 ? (
             <div className="ea-attendees">
               <div className="ea-att-row ea-att-head">
-                <span>Nombre</span><span>Email</span><span>Estado</span><span>Fecha compra</span>
+                <span>Nombre</span><span>Email</span><span>Estado</span><span>Compra</span><span>Ingreso</span>
               </div>
               {attendees.map(a => (
                 <div key={a.id} className="ea-att-row">
@@ -191,8 +191,14 @@ const EventAnalytics = () => {
                       {a.status === 'used' ? 'Check-in' : eventEnded ? 'No asistió' : 'Válido'}
                     </span>
                   </span>
-                  <span className="ea-att-date" data-label="Fecha compra">
+                  <span className="ea-att-date" data-label="Compra">
                     {new Date(a.purchaseDate).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
+                  </span>
+                  {/* When the ticket was scanned at the door (only for check-ins). */}
+                  <span className="ea-att-date" data-label="Ingreso">
+                    {a.usedAt
+                      ? new Date(a.usedAt).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+                      : '—'}
                   </span>
                 </div>
               ))}

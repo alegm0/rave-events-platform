@@ -10,19 +10,22 @@ const MyEvents = () => {
   const { currentUser } = useAuth()
   const [events, setEvents] = useState([])
   const [filter, setFilter] = useState('all')
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     if (currentUser) {
       const load = async () => {
         const rawEvts = await getEventsByOrganizer(currentUser.id)
-        const evts = []
-        for (const e of rawEvts) {
-          const t = await getTicketsByEvent(e.id)
-          evts.push({ ...e, tickets: t.length, revenue: sumRevenue(t, e), pct: e.capacity ? Math.round((t.length / e.capacity) * 100) : 0 })
-        }
+        // Tickets of every event are requested in parallel, not one after another.
+        const allTickets = await Promise.all(rawEvts.map(e => getTicketsByEvent(e.id)))
+        const evts = rawEvts.map((e, i) => {
+          const t = allTickets[i]
+          return { ...e, tickets: t.length, revenue: sumRevenue(t, e), pct: e.capacity ? Math.round((t.length / e.capacity) * 100) : 0 }
+        })
         setEvents(evts)
+        setLoaded(true)
       }
-      load()
+      load().catch(() => setLoaded(true))
     }
   }, [currentUser])
 
@@ -82,7 +85,9 @@ const MyEvents = () => {
           </div>
         )}
 
-        {filtered.length > 0 ? (
+        {!loaded ? (
+          <div className="loader" style={{ margin: '4rem auto' }}></div>
+        ) : filtered.length > 0 ? (
           <div className="me-grid">
             {filtered.map(e => {
               const isPast = hasEnded(e)

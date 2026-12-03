@@ -6,6 +6,9 @@ import { FiCalendar, FiDollarSign, FiUsers, FiPlus, FiBarChart2, FiArrowRight, F
 import Button from '../../components/ui/Button'
 import './Dashboard.css'
 
+// Most recent first: by event date and start time, newest on top.
+const byDateDesc = (a, b) =>
+  new Date(`${b.date || '1970-01-01'}T${b.time || '00:00'}`) - new Date(`${a.date || '1970-01-01'}T${a.time || '00:00'}`)
 const Dashboard = () => {
   const { currentUser, userProfile } = useAuth()
   const [stats, setStats] = useState({ totalEvents: 0, totalRevenue: 0, totalTickets: 0, upcoming: 0 })
@@ -18,7 +21,7 @@ const Dashboard = () => {
   useEffect(() => {
     if (!currentUser) return
     const load = async () => {
-      const evts = await getEventsByOrganizer(currentUser.id)
+      const evts = (await getEventsByOrganizer(currentUser.id)).sort(byDateDesc)
       setEvents(evts)
       setLoaded(true)
       let rev = 0, tix = 0

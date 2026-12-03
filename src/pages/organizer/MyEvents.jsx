@@ -6,6 +6,9 @@ import { FiPlus, FiMapPin, FiCalendar, FiUsers, FiBarChart2, FiCrosshair, FiCloc
 import Button from '../../components/ui/Button'
 import './Dashboard.css'
 
+// Most recent first: by event date and start time, newest on top.
+const byDateDesc = (a, b) =>
+  new Date(`${b.date || '1970-01-01'}T${b.time || '00:00'}`) - new Date(`${a.date || '1970-01-01'}T${a.time || '00:00'}`)
 const MyEvents = () => {
   const { currentUser } = useAuth()
   const [events, setEvents] = useState([])
@@ -15,7 +18,7 @@ const MyEvents = () => {
   useEffect(() => {
     if (currentUser) {
       const load = async () => {
-        const rawEvts = await getEventsByOrganizer(currentUser.id)
+        const rawEvts = (await getEventsByOrganizer(currentUser.id)).sort(byDateDesc)
         // Tickets of every event are requested in parallel, not one after another.
         const allTickets = await Promise.all(rawEvts.map(e => getTicketsByEvent(e.id)))
         const evts = rawEvts.map((e, i) => {

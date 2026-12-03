@@ -30,8 +30,17 @@ export const findArtist = async (name) => {
   const items = data?.data || []
   if (items.length === 0) return null
 
-  // Prefer the official profile: highest fan count wins
-  const best = items.reduce((a, b) => ((b.nb_fan || 0) > (a.nb_fan || 0) ? b : a))
+  // Deezer's search also returns related artists (searching "Amelie Lens"
+  // returns Charlotte de Witte, who has more fans). So we first keep only
+  // profiles whose name matches exactly (ignoring case and accents), and among
+  // those the one with most fans wins, which skips duplicate/fake profiles.
+  // Only if there is no exact match do we fall back to the first result, which
+  // is Deezer's own best match.
+  const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+  const exact = items.filter((a) => norm(a.name) === norm(name))
+  const best = exact.length
+    ? exact.reduce((a, b) => ((b.nb_fan || 0) > (a.nb_fan || 0) ? b : a))
+    : items[0]
 
   return {
     id: best.id,
@@ -111,7 +120,7 @@ export const getArtistTracks = async (name, limit = 5) => {
 // so once resolved we keep the URL in the browser — instant on later visits and
 // shared across the Artists page and the profile's "followed artists". We cache
 // misses too ('') so we don't repeatedly hit Deezer for an artist it can't find.
-const IMG_PREFIX = 'rave:artistimg:'
+const IMG_PREFIX = 'rave:artistimg2:' // v2: earlier entries could hold the wrong artist's photo
 export const getArtistImage = async (name) => {
   if (!name?.trim()) return null
   const key = IMG_PREFIX + name.trim().toLowerCase()

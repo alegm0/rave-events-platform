@@ -44,8 +44,12 @@ const EventAnalytics = () => {
           checkedIn: tix.filter(t => t.status === 'used').length,
           pending: tix.filter(t => t.status === 'valid').length,
         })
-        setAttendees(await getEventAttendees(id))
-        setReviews(await getReviewsByEvent(id))
+        // Show the list right away with the tickets already loaded; names fill
+        // in when the user profiles arrive. Reviews load at the same time.
+        setAttendees(tix.map(t => ({ ...t, user: null })))
+        const [att, revs] = await Promise.all([getEventAttendees(id), getReviewsByEvent(id)])
+        setAttendees(att)
+        setReviews(revs)
       }
     }
     load()

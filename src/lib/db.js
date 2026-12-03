@@ -194,12 +194,12 @@ export const deleteEvent = async (id) => {
 // ── Get attendees for an event ──
 export const getEventAttendees = async (eventId) => {
   const tickets = await getTicketsByEvent(eventId)
-  const attendees = []
-  for (const t of tickets) {
-    const user = await getUser(t.userId)
-    attendees.push({ ...t, user })
-  }
-  return attendees
+  // Users are requested in parallel and once per person (not one await per
+  // ticket), so an event with 60+ tickets doesn't take seconds to show the list.
+  const userIds = [...new Set(tickets.map(t => t.userId).filter(Boolean))]
+  const users = await Promise.all(userIds.map(uid => getUser(uid).catch(() => null)))
+  const byId = new Map(userIds.map((uid, i) => [uid, users[i]]))
+  return tickets.map(t => ({ ...t, user: byId.get(t.userId) || null }))
 }
 
 // ── Pricing tiers ──
@@ -504,7 +504,7 @@ const withinCheckInWindow = (e, now = new Date()) => {
   const opens = new Date(start.getTime() - 2 * 60 * 60 * 1000)
   return now >= opens && now <= end
 }
-
+//Validacion ticket
 export const validateTicket = async (qrCode, eventId) => {  // diagrama de secuencia de validación: llega el código leído o digitado
   // Revisa la ventana de acceso también en la capa de datos, no solo en la pantalla.
   const event = await getEvent(eventId)  // lee el evento

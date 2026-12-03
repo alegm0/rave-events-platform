@@ -80,10 +80,10 @@ service cloud.firestore {
         || ownsEvent(resource.data.eventId)  // o el organizador de ese evento
       );
 
-      // Comprar: el ticket es para uno mismo; el QR y el estado los pone la app.
-      allow create: if isAuth()  // crear: hay que haber iniciado sesión
-        && request.resource.data.userId == request.auth.uid  // el ticket debe ser del usuario autenticado
-        && request.resource.data.status == 'valid';  // estado inicial del diagrama de estados: Válido
+      // You buy tickets for yourself, and the QR/status are set by the app.
+      allow create: if isAuth()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'valid';
 
       // Ingreso: solo el organizador del evento, y solo los campos del ingreso.
       allow update: if ownsEvent(resource.data.eventId)  // actualizar: solo el organizador del evento

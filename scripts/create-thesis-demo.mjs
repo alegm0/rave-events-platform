@@ -9,6 +9,7 @@
 //
 //   node scripts/create-thesis-demo.mjs          (evento hoy a las 21:00)
 //   node scripts/create-thesis-demo.mjs 20:30    (evento hoy a la hora indicada)
+//   node scripts/create-thesis-demo.mjs +120     (evento dentro de 120 minutos)
 //
 // El escáner acepta tickets desde 2 h antes del inicio hasta el final (6 h).
 //
@@ -288,8 +289,16 @@ async function run() {
 
   // ── Valley Techno Night: hoy 21:00. Early Bird y First Release agotadas. ──
   // Hora de inicio opcional: `node scripts/create-thesis-demo.mjs 21:00` (por defecto 21:00).
-  const [sh, sm] = (process.argv[2] || '21:00').split(':').map((n) => parseInt(n, 10) || 0)
-  const start = todayAt(sh, sm)
+  // También acepta minutos desde ahora: `+120` = empieza en 2 h (redondeado a 5 min).
+  const arg = process.argv[2] || '21:00'
+  let start
+  if (arg.startsWith('+')) {
+    start = new Date(Date.now() + (parseInt(arg.slice(1), 10) || 0) * MIN)
+    start.setMinutes(Math.round(start.getMinutes() / 5) * 5, 0, 0)
+  } else {
+    const [sh, sm] = arg.split(':').map((n) => parseInt(n, 10) || 0)
+    start = todayAt(sh, sm)
+  }
   const at = (offMin) => hm(new Date(start.getTime() + offMin * MIN))
   const tiers = [
     { name: 'Early Bird', price: 20, qty: 15 },

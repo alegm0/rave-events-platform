@@ -406,12 +406,22 @@ export const cancelTicket = async (ticketId) => {
 }
 
 // ── Reviews ──
+// Solo puede dejar review quien asistió: el evento ya terminó y la persona tiene
+// un ticket de ese evento escaneado en la puerta (status 'used'). La review guarda
+// ese ticketId para que firestore.rules pueda comprobarlo también en el servidor.
 export const addReview = async (reviewData) => {
+  const { eventId, userId } = reviewData
+  const event = await getEvent(eventId)
+  if (!event) throw new Error('El evento no existe')
+  if (!eventHasEnded(event)) throw new Error('Podrás dejar tu review cuando el evento termine')
+  const myTickets = await getTicketsByUser(userId, { fresh: true })
+  const attendedTicket = myTickets.find(t => t.eventId === eventId && t.status === 'used')
+  if (!attendedTicket) throw new Error('Solo quienes asistieron pueden dejar una review')
   const reviews = await getCollection('reviews')
-  const exists = reviews.find(r => r.userId === reviewData.userId && r.eventId === reviewData.eventId)
+  const exists = reviews.find(r => r.userId === userId && r.eventId === eventId)
   if (exists) return null
   const id = genId()
-  const review = { ...reviewData, id, createdAt: new Date().toISOString() }
+  const review = { ...reviewData, ticketId: attendedTicket.id, id, createdAt: new Date().toISOString() }
   await setDoc(doc(db, 'reviews', id), review)
   invalidateCache('reviews')
   return review

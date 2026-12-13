@@ -207,6 +207,37 @@ const EventAnalytics = () => {
             <div className="dash-empty"><p>Aún no hay asistentes</p></div>
           )}
         </div>
+        {/* Reviews: the same comments the Sentiment Analysis below is computed
+            from. Only attendees (ticket scanned at the door) can write them. */}
+        {(eventEnded || reviews.length > 0) && (
+          <div className="dash-section" style={{ marginTop: '2rem' }}>
+            <h2 className="dash-section-title">
+              Reviews de asistentes ({reviews.length})
+              {reviews.length > 0 && ` · ${(reviews.reduce((s, r) => s + (r.rating || 0), 0) / reviews.length).toFixed(1)}/5`}
+            </h2>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.8rem', margin: '0 0 1rem' }}>
+              Solo pueden opinar quienes hicieron check-in. {reviews.length} de {stats.checkedIn} asistentes dejaron su review.
+              {reviews.length > 0 && ' El análisis de sentimiento de abajo se calcula con estos comentarios.'}
+            </p>
+            {reviews.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', background: 'rgba(255,255,255,0.04)' }}>
+                {reviews.map(r => (
+                  <div key={r.id} style={{ background: '#141414', padding: '0.9rem 1.1rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.35rem' }}>
+                      <strong style={{ color: '#fff', fontSize: '0.85rem' }}>{r.userName || 'Asistente'}</strong>
+                      <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                        {'⭐'.repeat(r.rating || 0)} · {new Date(r.createdAt).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
+                      </span>
+                    </div>
+                    <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.85rem', lineHeight: 1.5, margin: 0 }}>{r.text}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="dash-empty"><p>Aún no hay reviews</p></div>
+            )}
+          </div>
+        )}
         {/* AI-Powered Analytics.
             Pricing & demand forecast only make sense while tickets are still on
             sale — hide them once the event is over. Sentiment (reviews) and

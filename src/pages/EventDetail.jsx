@@ -35,6 +35,9 @@ const EventDetail = () => {
   const [relatedEvents, setRelatedEvents] = useState([])
   const [copied, setCopied] = useState(false)
   const [reviews, setReviews] = useState([])
+  // Asistió = tiene un ticket de este evento escaneado en la puerta (status 'used').
+  // Tener ticket no basta: quien no fue no puede dejar review.
+  const [attended, setAttended] = useState(false)
   const [avgRating, setAvgRating] = useState(0)
   const [goingCount, setGoingCount] = useState(0)
   const [userGoing, setUserGoing] = useState(false)
@@ -55,8 +58,9 @@ const EventDetail = () => {
         setRelatedEvents(all)
         // Check if user already owns a ticket
         if (currentUser) {
-          const userTix = await getTicketsByUser(currentUser.id)
+          const userTix = await getTicketsByUser(currentUser.id, { fresh: true })
           setAlreadyOwned(userTix.some(t => t.eventId === id))
+          setAttended(userTix.some(t => t.eventId === id && t.status === 'used'))
           setUserGoing(await isGoing(currentUser.id, id))
         }
         setReviews(await getReviewsByEvent(id))
@@ -370,7 +374,7 @@ const EventDetail = () => {
               <h2 className="ed-section-title">⭐ Reviews {avgRating > 0 && `(${avgRating}/5)`}</h2>
               {/* Only attendees (people who had a ticket) can rate the event, and
                   only once, and only after the event has actually finished. */}
-              {currentUser && !isOrg && alreadyOwned && eventEnded && !reviews.find(r => r.userId === currentUser.id) && (
+              {currentUser && !isOrg && attended && eventEnded && !reviews.find(r => r.userId === currentUser.id) && (
                 <div style={{ background: '#141414', padding: '1.25rem', marginBottom: '1rem', border: '1px solid rgba(255,255,255,0.06)' }}>
                   <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.8rem', marginBottom: '0.75rem' }}>Fuiste a este evento. ¿Cómo estuvo?</p>
                   <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
@@ -385,19 +389,25 @@ const EventDetail = () => {
                       style={{ flex: 1, padding: '0.75rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', fontSize: '0.85rem', fontFamily: 'var(--font-body)' }} />
                     <Button size="sm" onClick={async () => {
                       if (!reviewText.trim()) return
-                      const r = await addReview({ eventId: id, userId: currentUser.id, rating: reviewRating, text: reviewText, userName: currentUser.displayName })
-                      if (r) { setReviews(prev => [r, ...prev]); setReviewText(''); setAvgRating(await getAverageRating(id)); toast.success('Review publicada') }
-                      else toast.warning('Ya dejaste una review')
+                      try {
+                        const r = await addReview({ eventId: id, userId: currentUser.id, rating: reviewRating, text: reviewText, userName: currentUser.displayName })
+                        if (r) { setReviews(prev => [r, ...prev]); setReviewText(''); setAvgRating(await getAverageRating(id)); toast.success('Review publicada') }
+                        else toast.warning('Ya dejaste una review')
+                      } catch (err) {
+                        toast.error(err.message || 'No se pudo publicar la review')
+                      }
                     }}>Publicar</Button>
                   </div>
                 </div>
               )}
               {/* Explain why the review form isn't available yet. */}
-              {currentUser && !isOrg && !reviews.find(r => r.userId === currentUser.id) && !(alreadyOwned && eventEnded) && (
+              {currentUser && !isOrg && !reviews.find(r => r.userId === currentUser.id) && !(attended && eventEnded) && (
                 <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.8rem', marginBottom: '1rem' }}>
                   {alreadyOwned && !eventEnded
-                    ? 'Podrás dejar tu review cuando el evento termine.'
-                    : 'Solo quienes asistieron pueden dejar una review de este evento.'}
+                    ? 'Podrás dejar tu review cuando el evento termine, si tu ticket se escanea en la entrada.'
+                    : alreadyOwned
+                      ? 'Tu ticket no se escaneó en la entrada, así que no puedes dejar una review de este evento.'
+                      : 'Solo quienes asistieron pueden dejar una review de este evento.'}
                 </p>
               )}
               {reviews.length > 0 ? (
@@ -413,7 +423,9 @@ const EventDetail = () => {
                   ))}
                 </div>
               ) : eventEnded ? (
-                <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.85rem' }}>Aún no hay reviews. ¡Sé el primero!</p>
+                <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.85rem' }}>
+                  {attended && !isOrg ? 'Aún no hay reviews. ¡Sé el primero!' : 'Aún no hay reviews.'}
+                </p>
               ) : null}
             </div>
             )}

@@ -27,6 +27,18 @@ const SERVICE_SHORT = {
 
 const isBooth = (t) => t === 'booth' || t === 'stage'
 
+// Same chip text as the event page map (VenueMap): short name plus the
+// qualifier from the organizer's label, so "Bar (Este)" and "Bar (Oeste)" read
+// "Bar E" / "Bar O" instead of two identical "Bar" chips.
+const chipLabel = (s) => {
+  const base = SERVICE_SHORT[s.type] || ''
+  const qual = ((s.label || '').match(/\(([^)]+)\)/)?.[1] || '').trim()
+  const q = qual && qual.length > 3 && /^(oeste|este|norte|sur|centro)$/i.test(qual)
+    ? qual.charAt(0).toUpperCase()
+    : qual
+  return q ? `${base} ${q}` : base
+}
+
 // Pick a sensible "you are here": centre of the dance floor, else first zone,
 // else the middle of the plan.
 const defaultOrigin = (venue) => {
@@ -106,25 +118,6 @@ const FloorPlanMap = ({ venue, origin, destination, compact = false }) => {
           )
         })}
 
-        {/* services as compact chips: emoji + short name (readable, not just an emoji) */}
-        {venue.services.map((s) => {
-          const isDest = destId && destId === s.id
-          const short = SERVICE_SHORT[s.type] || ''
-          const w = Math.max(11, 5 + short.length * 1.9)
-          return (
-            <g key={s.id} transform={`translate(${s.x} ${s.y})`}
-              className={`fpm-svc ${isDest ? 'is-dest' : ''}`}>
-              <rect x={-w / 2} y="-2.3" width={w} height="4.6" rx="0.9" className="fpm-svc-chip" />
-              <text x={-w / 2 + 2.3} y="0.1" dominantBaseline="central" textAnchor="start" className="fpm-svc-emoji">
-                {SERVICE_EMOJI[s.type] || '📍'}
-              </text>
-              <text x={-w / 2 + 5.4} y="0.1" dominantBaseline="central" textAnchor="start" className="fpm-svc-text">
-                {short}
-              </text>
-            </g>
-          )
-        })}
-
         {/* route */}
         {routeD && (
           <>
@@ -139,6 +132,25 @@ const FloorPlanMap = ({ venue, origin, destination, compact = false }) => {
             <path d="M-1.6 -1.8 L2 0 L-1.6 1.8 Z" />
           </g>
         )}
+
+        {/* services as compact chips, drawn over the route so the destination's name stays readable */}
+        {venue.services.map((s) => {
+          const isDest = destId && destId === s.id
+          const short = chipLabel(s)
+          const w = Math.max(11, 5 + short.length * 1.9)
+          return (
+            <g key={s.id} transform={`translate(${s.x} ${s.y})`}
+              className={`fpm-svc ${isDest ? 'is-dest' : ''}`}>
+              <rect x={-w / 2} y="-2.3" width={w} height="4.6" rx="0.9" className="fpm-svc-chip" />
+              <text x={-w / 2 + 2.3} y="0.1" dominantBaseline="central" textAnchor="start" className="fpm-svc-emoji">
+                {SERVICE_EMOJI[s.type] || '📍'}
+              </text>
+              <text x={-w / 2 + 5.4} y="0.1" dominantBaseline="central" textAnchor="start" className="fpm-svc-text">
+                {short}
+              </text>
+            </g>
+          )
+        })}
 
         {/* destination ring (the chip itself already shows the name) */}
         {destination && (

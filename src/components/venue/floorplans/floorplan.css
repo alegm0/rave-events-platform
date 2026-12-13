@@ -141,6 +141,9 @@
   stroke: rgba(76, 175, 80, 0.7);
   stroke-width: 0.6;
   vector-effect: non-scaling-stroke;
+  /* fill-box: scale around the circle itself. Without it SVG scales around the
+     whole map's centre and the pulse ring drifts away from the "you are here" dot. */
+  transform-box: fill-box;
   transform-origin: center;
   animation: fpm-pulse 2s ease-out infinite;
 }

@@ -99,8 +99,21 @@ service cloud.firestore {
     // ── Reviews ──
     match /reviews/{reviewId} {
       allow read: if true;
-      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAuth() && resource.data.userId == request.auth.uid;
+      // Crear: solo quien asistió. La review debe traer el ticketId de un ticket
+      // propio, del mismo evento y escaneado en la puerta (status 'used').
+      allow create: if isAuth()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.ticketId is string
+        && exists(/databases/$(database)/documents/tickets/$(request.resource.data.ticketId))
+        && get(/databases/$(database)/documents/tickets/$(request.resource.data.ticketId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/tickets/$(request.resource.data.ticketId)).data.eventId == request.resource.data.eventId
+        && get(/databases/$(database)/documents/tickets/$(request.resource.data.ticketId)).data.status == 'used';
+      // Editar o borrar: solo su autor, sin cambiar de evento ni de ticket.
+      allow update: if isAuth() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.eventId == resource.data.eventId
+        && request.resource.data.get('ticketId', null) == resource.data.get('ticketId', null);
+      allow delete: if isAuth() && resource.data.userId == request.auth.uid;
     }
 
     // ── Going ──

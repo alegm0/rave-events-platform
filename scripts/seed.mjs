@@ -135,6 +135,13 @@ const buildLineup = (n) => sample(ARTISTS, n).map((name, i) => ({
   time: `${String((22 + i * 2) % 24).padStart(2, '0')}:00`,
 }))
 
+// Coherent timestamps: purchase 2-28 days before the event starts (or before
+// now for upcoming events), check-in between the start and 150 min later, and
+// reviews some hours after the event ends.
+const evStartMs = (e) => { const [h, m] = (e.time || '22:00').split(':').map(Number); const d = new Date(`${e.date}T00:00:00`); d.setHours(h, m, 0, 0); return d.getTime() }
+const purchaseIso = (e) => new Date(Math.min(Date.now(), evStartMs(e)) - (2 + Math.random() * 26) * 86400000).toISOString()
+const usedIso = (e) => new Date(evStartMs(e) + (5 + Math.random() * 145) * 60000).toISOString()
+const reviewIso = (e) => new Date(evStartMs(e) + ((e.duration || 6) + 2 + Math.random() * 30) * 3600000).toISOString()
 const run = async () => {
   console.log('\n== Sembrando proyecto REAL rave-platform ==\n')
 
@@ -279,6 +286,7 @@ const run = async () => {
 
     let sold = 0
     const tierSold = {}
+    const checkedIn = []
     for (const buyer of buyers) {
       // For tiered events, spread buyers across the tiers (most on the cheaper
       // early releases) so the analytics breakdown looks real, not all on one.
@@ -290,15 +298,16 @@ const run = async () => {
       const tid = genId()
       // Past events: most tickets already checked in.
       const used = isPast && Math.random() < 0.85
+      if (used) checkedIn.push(buyer)
       await writer.set(db.collection('tickets').doc(tid), {
         id: tid,
         eventId: event.id,
         userId: buyer.id,
         tierName: tName,
         pricePaid,
-        purchaseDate: new Date().toISOString(),
+        purchaseDate: purchaseIso(event),
         status: used ? 'used' : 'valid',
-        usedAt: used ? new Date().toISOString() : null,
+        usedAt: used ? usedIso(event) : null,
         qrCode: `RAVE-${Date.now()}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
         seed: true,
       })
@@ -337,7 +346,8 @@ const run = async () => {
 
     // Reviews only for past events
     if (isPast) {
-      const reviewers = sample(buyers, Math.min(buyers.length, pick([8, 10, 12, 14])))
+      // Only people whose ticket was scanned can review.
+      const reviewers = sample(checkedIn, Math.min(checkedIn.length, pick([8, 10, 12, 14])))
       for (const r of reviewers) {
         const rv = pick(REVIEW_TEXTS)
         const rid = genId()
@@ -345,7 +355,7 @@ const run = async () => {
           id: rid, userId: r.id, eventId: event.id,
           userName: r.displayName || r.name || null,
           rating: rv.rating, text: rv.text,
-          createdAt: new Date().toISOString(), seed: true,
+          createdAt: reviewIso(event), seed: true,
         })
         reviewCount++
       }
@@ -403,6 +413,7 @@ const run = async () => {
       const crowd = sample(ravers, Math.min(ravers.length, pick([28, 32, 36, 40])))
       const tier = ev.pricingMode === 'tiers' && ev.tiers?.length ? ev.tiers[0] : null
 
+      const checkedIn = []
       for (const person of crowd) {
         // Going
         const gid = genId()
@@ -411,13 +422,14 @@ const run = async () => {
         // Ticket (mostly checked-in since it already happened)
         const tid = genId()
         const used = Math.random() < 0.85
+        if (used) checkedIn.push(person)
         await writer.set(db.collection('tickets').doc(tid), {
           id: tid, eventId: ev.id, userId: person.id,
           tierName: tier?.name || null,
           pricePaid: tier ? parseFloat(tier.price) : ev.price,
-          purchaseDate: new Date().toISOString(),
+          purchaseDate: purchaseIso(ev),
           status: used ? 'used' : 'valid',
-          usedAt: used ? new Date().toISOString() : null,
+          usedAt: used ? usedIso(ev) : null,
           qrCode: `RAVE-${Date.now()}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
           seed: true,
         })
@@ -425,7 +437,8 @@ const run = async () => {
       }
 
       // Reviews from a good share of the crowd
-      const reviewers = sample(crowd, Math.min(crowd.length, pick([10, 12, 15, 18])))
+      // Only people whose ticket was scanned can review.
+      const reviewers = sample(checkedIn, Math.min(checkedIn.length, pick([10, 12, 15, 18])))
       for (const r of reviewers) {
         const rv = pick(REVIEW_TEXTS)
         const rid = genId()
@@ -433,7 +446,7 @@ const run = async () => {
           id: rid, userId: r.id, eventId: ev.id,
           userName: r.displayName || r.name || null,
           rating: rv.rating, text: rv.text,
-          createdAt: new Date().toISOString(), seed: true,
+          createdAt: reviewIso(ev), seed: true,
         })
         reviewCount++
       }

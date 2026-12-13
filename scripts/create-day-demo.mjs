@@ -10,6 +10,11 @@
 //
 //   node scripts/create-day-demo.mjs                 (mañana a las 10:00)
 //   node scripts/create-day-demo.mjs 2026-12-14 10:00
+//   node scripts/create-day-demo.mjs --practice      (copia "PRÁCTICA", empieza ya)
+//   node scripts/create-day-demo.mjs --practice-clean (borra la copia de práctica)
+//
+// La práctica usa su propia marca (`practiceDemo`), así que crearla o borrarla
+// nunca toca el evento de la presentación, y al revés.
 //
 // El escáner acepta tickets desde 2 h antes del inicio hasta el final.
 //
@@ -31,13 +36,24 @@ const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinute
 const between = (lo, hi) => lo + Math.random() * (hi - lo)
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
 
-const FLAGS = { thesisDemo: true, dayDemo: true }
+const PRACTICE = process.argv.includes('--practice') || process.argv.includes('--practice-clean')
+const CLEAN_ONLY = process.argv.includes('--practice-clean')
+const MARK = PRACTICE ? 'practiceDemo' : 'dayDemo'
+const FLAGS = { thesisDemo: true, [MARK]: true }
+const TITLE = PRACTICE ? 'PRÁCTICA · Daylight Festival' : 'DEMO · Daylight Festival'
 
-// Fecha y hora de inicio (hora local de este equipo).
-const tomorrow = new Date(Date.now() + DAY)
-const dateArg = process.argv[2] || ymd(tomorrow)
-const [sh, sm] = (process.argv[3] || '10:00').split(':').map((n) => parseInt(n, 10) || 0)
-const start = new Date(`${dateArg}T00:00:00`); start.setHours(sh, sm, 0, 0)
+// Fecha y hora de inicio (hora local de este equipo). La práctica empieza en el
+// próximo cuarto de hora, igual que el evento real empieza a la hora de presentar.
+let start
+if (PRACTICE) {
+  start = new Date(Date.now() + 15 * MIN)
+  start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0)
+} else {
+  const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+  const dateArg = args[0] || ymd(new Date(Date.now() + DAY))
+  const [sh, sm] = (args[1] || '10:00').split(':').map((n) => parseInt(n, 10) || 0)
+  start = new Date(`${dateArg}T00:00:00`); start.setHours(sh, sm, 0, 0)
+}
 const DURATION = 9
 const at = (offMin) => hm(new Date(start.getTime() + offMin * MIN))
 
@@ -92,11 +108,12 @@ async function deleteWhere(col, field, value) {
 
 async function run() {
   // Limpieza de una ejecución anterior.
-  const old = await db.collection('events').where('dayDemo', '==', true).get()
+  const old = await db.collection('events').where(MARK, '==', true).get()
   for (const ev of old.docs) {
     for (const col of ['tickets', 'reviews', 'going', 'subscriptions', 'notifications']) await deleteWhere(col, 'eventId', ev.id)
     await ev.ref.delete()
   }
+  if (CLEAN_ONLY) { console.log(`Borrado: ${old.size} evento(s) de práctica.`); process.exit(0) }
 
   const now = Date.now()
   const [orgUid, raverUid, raver2Uid] = await Promise.all([
@@ -105,7 +122,7 @@ async function run() {
 
   const id = genId()
   const event = {
-    id, title: 'DEMO · Daylight Festival', organizerId: orgUid, status: 'active',
+    id, title: TITLE, organizerId: orgUid, status: 'active',
     description: 'Un festival de día junto al río: house y melodic techno al sol, de la mañana al atardecer. Escenario principal al aire libre, un domo de house, zona de sombra para descansar y agua gratis en todo el recinto. Entrada digital con código QR, solo mayores de 18.',
     genre: 'House', city: 'Brisbane', location: 'South Bank Parklands', address: 'Clem Jones Promenade, South Brisbane',
     date: ymd(start), time: hm(start), duration: DURATION, minAge: 18,
@@ -161,7 +178,7 @@ async function run() {
   const nid = genId()
   set('notifications', nid, {
     id: nid, userId: raverUid, eventId: id, type: 'reminder', read: false, image: event.imageUrl,
-    title: `Se acerca: ${event.title}`, message: `${event.title} es mañana a las ${event.time}. Quedan entradas de Final Release.`,
+    title: `Se acerca: ${event.title}`, message: `${event.title} es ${ymd(start) === ymd(new Date()) ? 'hoy' : 'mañana'} a las ${event.time}. Quedan entradas de Final Release.`,
     createdAt: new Date(now - 30 * MIN).toISOString(), ...FLAGS,
   })
 
